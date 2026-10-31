@@ -33,3 +33,6 @@ ios/build/
 *.xcactivitylog
 *.pcm
 *.timestamp
+
+# iOS App 仅在本地维护
+/ios/
