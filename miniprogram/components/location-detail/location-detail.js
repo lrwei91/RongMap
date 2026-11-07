@@ -1,6 +1,5 @@
 const api = require('../../utils/api');
 const store = require('../../utils/store');
-const media = require('../../utils/media');
 const { categoryLabel, categoryShort, formatDateTime, relativeTime } = require('../../utils/format');
 const { SOURCE_LABELS } = require('../../utils/constants');
 const { hasCoordinates } = require('../../utils/location');
@@ -19,23 +18,15 @@ function readViewportHeight() {
 // 关闭动画时长：animationend 不跨组件可靠，用固定定时器兜底（比动画多留 40ms 余量）。
 const CLOSE_MS = 280;
 
-/**
- * 点评的展示字段一次算好：本人标记 + 首字方章 + 相对时间 + 点赞 + 图片签名 URL。
- * context = { likes: { [commentId]: {count, likedByMe} }, imageUrls: { path: url } }。
- */
-function decorateComment(item, uid, context) {
+function decorateComment(item, uid, likes) {
   const name = item.authorName || '空间成员';
-  const like = (context.likes && context.likes[item.id]) || { count: 0, likedByMe: false };
-  const images = (item.images || []).map(function (path) {
-    return { path: path, url: (context.imageUrls && context.imageUrls[path]) || '' };
-  });
+  const like = likes[item.id] || { count: 0, likedByMe: false };
   return Object.assign({}, item, {
     isMine: item.authorId === uid,
     initial: name.slice(0, 1),
     timeText: relativeTime(item.createdAt),
     likeCount: like.count,
-    likedByMe: like.likedByMe,
-    images: images
+    likedByMe: like.likedByMe
   });
 }
 
@@ -65,10 +56,6 @@ Component({
     commentDraft: '',
     commentSaving: false,
     commentMax: api.COMMENT_MAX,
-    // 待上传的本地缩略图（chooseMedia 结果）与上限
-    imageDrafts: [],
-    imageMax: media.MAX_COMMENT_IMAGES,
-    imageUploading: false,
     // 键盘弹起时覆盖弹层的几何，与 location-form 同款；键盘不可见时为空串。
     sheetStyle: ''
   },
@@ -161,7 +148,7 @@ Component({
       // 每次打开或换地点才重置输入区；只刷新列表（如成员数据更新）时不动用户正在写的内容。
       if (opening || String(location.id) !== this.lastLocationId) {
         this.lastLocationId = String(location.id);
-        this.setData({ commentDraft: '', commentsError: '', comments: [], imageDrafts: [] });
+        this.setData({ commentDraft: '', commentsError: '', comments: [] });
       }
       this.loadComments();
     }
@@ -195,10 +182,6 @@ Component({
       });
     },
 
-    /**
-     * 拉取当前地点的点评，并并行取「图片签名 URL + 点赞汇总」。
-     * 失败只提示，不清空已展示内容；点赞/签名各自失败单独降级（不影响文字列表）。
-     */
     async loadComments() {
       const identity = store.getState().identity;
       const location = this.data.location;
@@ -208,21 +191,10 @@ Component({
       this.setData({ commentsLoading: true, commentsError: '' });
       const self = this;
       try {
-        const list = await api.listComments(identity.space.id, location.id);
+        const result = await api.listComments(identity.space.id, location.id);
         if (seq !== self.commentsSeq) return;
-        const paths = [];
-        list.forEach(function (item) {
-          (item.images || []).forEach(function (path) { paths.push(path); });
-        });
-        const ids = list.map(function (item) { return item.id; });
-        const settled = await Promise.all([
-          media.signCommentImages(paths),
-          api.listCommentLikes(identity.space.id, ids, identity.uid).catch(function () { return {}; })
-        ]);
-        if (seq !== self.commentsSeq) return;
-        const context = { imageUrls: settled[0], likes: settled[1] };
         self.setData({
-          comments: list.map(function (item) { return decorateComment(item, identity.uid, context); }),
+          comments: result.comments.map(function (item) { return decorateComment(item, identity.uid, result.likes); }),
           commentsLoading: false
         });
       } catch (error) {
@@ -238,94 +210,26 @@ Component({
       this.setData({ commentDraft: event.detail.value });
     },
 
-    /** 选图：相册/拍照，压缩版；数量上限扣除已选。 */
-    onPickImages() {
-      if (this.data.commentSaving) return;
-      const remain = this.data.imageMax - this.data.imageDrafts.length;
-      if (remain <= 0) return;
-      const self = this;
-      wx.chooseMedia({
-        count: remain,
-        mediaType: ['image'],
-        sizeType: ['compressed'],
-        sourceType: ['album', 'camera'],
-        success: function (res) {
-          const picked = (res.tempFiles || []).map(function (file) {
-            return { tempFilePath: file.tempFilePath };
-          });
-          self.setData({
-            imageDrafts: self.data.imageDrafts.concat(picked).slice(0, self.data.imageMax)
-          });
-        },
-        fail: function () {
-          // 用户取消选图不算错误，静默返回。
-        }
-      });
-    },
-
-    onRemoveDraft(event) {
-      const index = Number(event.currentTarget.dataset.index);
-      this.setData({
-        imageDrafts: this.data.imageDrafts.filter(function (item, idx) { return idx !== index; })
-      });
-    },
-
-    onPreviewDraft(event) {
-      const index = Number(event.currentTarget.dataset.index);
-      const urls = this.data.imageDrafts.map(function (item) { return item.tempFilePath; });
-      if (index < 0 || index >= urls.length) return;
-      wx.previewImage({ urls: urls, current: urls[index] });
-    },
-
-    onPreviewImage(event) {
-      const commentIndex = Number(event.currentTarget.dataset.comment);
-      const imageIndex = Number(event.currentTarget.dataset.index);
-      const comment = this.data.comments[commentIndex];
-      if (!comment) return;
-      const urls = (comment.images || []).map(function (img) { return img.url; }).filter(Boolean);
-      if (!urls.length) return;
-      const hit = comment.images[imageIndex];
-      wx.previewImage({ urls: urls, current: (hit && hit.url) || urls[0] });
-    },
-
     async onCommentSubmit() {
       const identity = store.getState().identity;
       const location = this.data.location;
       if (!identity || !location || this.data.commentSaving) return;
       const content = String(this.data.commentDraft || '').trim();
-      const drafts = this.data.imageDrafts.slice(0, this.data.imageMax);
-      if (!content && !drafts.length) {
-        wx.showToast({ title: '先写点内容或选张图吧', icon: 'none' });
+      if (!content) {
+        wx.showToast({ title: '先写点内容吧', icon: 'none' });
         return;
       }
-      this.setData({ commentSaving: true, imageUploading: drafts.length > 0 });
-      let uploaded = [];
+      this.setData({ commentSaving: true });
       try {
-        // 提交时才上传：用户中途放弃不会在云端留下孤儿文件。
-        if (drafts.length) {
-          uploaded = await media.uploadCommentImages(identity.uid, drafts);
-          // 上传完成、开始落库：按钮文案从「上传中」切到「发布中」。
-          if (this.data.imageUploading) this.setData({ imageUploading: false });
+        const created = await api.createComment(identity, location.id, content);
+        if (this.data.location && this.data.location.id === location.id) {
+          this.setData({ comments: this.data.comments.concat([decorateComment(created, identity.uid, {})]), commentDraft: '' });
         }
-        const created = await api.createComment(identity, location.id, content, location.name, uploaded);
-        const imageUrls = uploaded.length ? await media.signCommentImages(uploaded) : {};
-        const item = decorateComment(created, identity.uid, { likes: {}, imageUrls: imageUrls });
-        this.setData({
-          comments: this.data.comments.concat([item]),
-          commentDraft: '',
-          imageDrafts: [],
-          commentSaving: false,
-          imageUploading: false
-        });
-        // 触感反馈：发布成功震一下（不支持的环境静默降级）
-        try { if (wx.vibrateShort) wx.vibrateShort({ type: 'medium' }); } catch (error) { /* 忽略 */ }
         wx.showToast({ title: '已发布点评', icon: 'none' });
       } catch (error) {
-        // 半途失败：清掉已云端的图片，避免孤儿；草稿与已选图片保留给用户重试。
-        const orphans = uploaded.length ? uploaded : ((error && error.uploaded) || []);
-        if (orphans.length) await media.removeQuietly(orphans);
-        this.setData({ commentSaving: false, imageUploading: false });
         wx.showToast({ title: (error && error.message) || '发布失败，请稍后重试', icon: 'none' });
+      } finally {
+        this.setData({ commentSaving: false });
       }
     },
 
@@ -354,9 +258,6 @@ Component({
           comments: this.data.comments.filter(function (item) { return item.id !== target.id; })
         });
         wx.showToast({ title: '已删除点评', icon: 'none' });
-        // 顺手回收本条点评的图片（best-effort）：只有作者能删自己的点评，权限必然具备。
-        const paths = (target.images || []).map(function (img) { return img && img.path ? img.path : img; });
-        media.removeQuietly(paths);
       } catch (error) {
         wx.showToast({ title: (error && error.message) || '删除失败，请稍后重试', icon: 'none' });
       }

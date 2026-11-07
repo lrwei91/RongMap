@@ -1,5 +1,5 @@
 const { DEFAULT_CITY, normalizePreferredCity, searchPlaces } = require('../lib/amap');
-const { getRequestIdentity } = require('../lib/server-supabase');
+const { getRequestIdentity } = require('../lib/server-session');
 
 // 地点搜索会消耗服务端高德配额，因此必须登录；同时把 city 收敛到允许的城市，避免匿名接口变成任意城市的配额代理。
 const ALLOWED_CITIES = new Set([DEFAULT_CITY]);

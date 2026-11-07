@@ -1,9 +1,9 @@
-const { cloud } = require('./cloud');
-const { resolveIdentity } = require('./api');
+const http = require('./http');
 
-// 只缓存"空间 + 成员"这些非敏感信息；会话令牌由云 SDK 自己管理，不在这里落盘。
-const IDENTITY_KEY = 'rongmap:identity';
+// 只缓存「空间 + 成员」这些非敏感信息；会话令牌由 http.js 单独管理。
+const IDENTITY_KEY = 'rongmap:identity:v3';
 let memoryIdentity = null;
+let pendingLogin = null;
 
 function cachedIdentity() {
   if (memoryIdentity) return memoryIdentity;
@@ -38,87 +38,61 @@ function clearIdentity() {
 }
 
 /**
- * wx.login + 云服务微信登录。
- * 试用版与正式版是两套独立小程序，appid 必须取运行时的值，不能写死。
+ * wx.login 的 code 交给自有域名服务端换 RongMap 会话。
+ * 服务端用 AppSecret 调 jscode2session 校验 code，小程序端不接触任何密钥。
  */
 function wechatLogin() {
-  return new Promise(function (resolve, reject) {
+  if (pendingLogin) return pendingLogin;
+  pendingLogin = new Promise(function (resolve, reject) {
     wx.login({
       success: function (res) {
-        let appid = '';
-        try {
-          appid = wx.getAccountInfoSync().miniProgram.appId;
-        } catch (error) {
-          appid = '';
+        if (!res.code) {
+          reject(new Error('未取得微信登录凭证，请重试'));
+          return;
         }
-        cloud.auth.signInWithWechat(res.code, appid).then(function (result) {
-          if (result.error) {
-            reject(new Error(result.error.message || '微信登录失败，请重试'));
-            return;
-          }
+        http.post('wx-session', { code: res.code }, { auth: false }).then(function (data) {
+          http.setSession(data);
           clearIdentity();
-          resolve(result.data);
-        }).catch(function (error) {
-          console.error('[WorkBuddy Cloud] login failed', JSON.stringify({
-            stage: 'wechat-login-handler',
-            message: (error && error.message) || '微信登录失败，请重试'
-          }));
-          reject(new Error('微信登录失败，请重试'));
-        });
+          resolve(data);
+        }, reject);
       },
-      fail: function (error) {
-        console.error('[WorkBuddy Cloud] login failed', JSON.stringify({
-          stage: 'wx.login',
-          message: (error && error.errMsg) || 'wx.login failed'
-        }));
-        reject(new Error('未完成微信授权，请重试'));
+      fail: function () {
+        reject(new Error('微信登录失败，请重试'));
       }
     });
-  });
+  }).finally(function () { pendingLogin = null; });
+  return pendingLogin;
 }
 
 async function currentSession() {
-  const result = await cloud.auth.getSession();
-  if (result.error || !result.data) return null;
-  return result.data;
+  return http.loadSession();
 }
 
-/** 已登录则返回 { uid, space, member }；未登录返回 null。 */
-async function loadIdentity(displayName) {
+/** 已登录则返回 { uid, space, member }；无本地会话返回 null。 */
+async function loadIdentity() {
   const session = await currentSession();
   if (!session) return null;
   const stored = cachedIdentity();
-  if (stored && stored.uid === session.user.id) return stored;
-  const identity = await resolveIdentity(displayName);
+  if (stored && stored.uid === session.uid) return stored;
+  const data = await http.get('mp', { query: { action: 'identity' } });
+  const identity = { uid: data.uid, space: data.space, member: data.member };
   setIdentity(identity);
   return identity;
 }
 
-async function logout() {
-  clearIdentity();
-  try {
-    await cloud.auth.signOut();
-  } catch (error) {
-    // 断网时也必须能登出：本地凭据已清。
-  }
+async function ensureIdentity() {
+  if (!http.loadSession()) await wechatLogin();
+  return loadIdentity();
 }
 
-/** 页面守卫：未登录时转到登录页，返回 null；已登录返回身份。 */
-async function guard() {
-  const identity = await loadIdentity();
-  if (!identity) {
-    wx.redirectTo({ url: '/pages/login/login' });
-    return null;
-  }
-  return identity;
-}
+// access_token 过期（401）时由 http.js 自动重新走一次微信登录。
+http.setRelogin(wechatLogin);
 
 module.exports = {
   wechatLogin,
   currentSession,
   loadIdentity,
-  logout,
-  guard,
+  ensureIdentity,
   setIdentity,
   clearIdentity
 };

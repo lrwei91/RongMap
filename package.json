@@ -9,22 +9,18 @@
     "preview": "vite preview",
     "check": "node scripts/check-project.js",
     "test": "vitest run src lib api",
-    "test:e2e": "playwright test",
-    "backup:kv": "node scripts/backup-kv.js",
-    "sync:miniprogram": "node scripts/sync-to-miniprogram.js",
-    "migrate:shared": "node scripts/migrate-shared-data.js",
-    "reset:space": "node scripts/reset-space.js"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.57.4",
-    "@vercel/kv": "^3.0.0",
     "dotenv": "^17.4.0",
+    "pg": "8.23.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^5.0.2",
+    "@electric-sql/pglite": "0.5.8",
     "@playwright/test": "^1.55.0",
+    "@vitejs/plugin-react": "^5.0.2",
     "vite": "^7.1.5",
     "vitest": "^3.2.4"
   }

@@ -20,6 +20,7 @@ function decorate(location) {
 
 Page({
   data: {
+    isAdmin: false,
     ready: false,
     loading: true,
     error: '',
@@ -44,10 +45,6 @@ Page({
 
   async onShow() {
     const next = await store.load();
-    if (next.status === 'anonymous') {
-      wx.redirectTo({ url: '/pages/login/login' });
-      return;
-    }
     this.reconcile(next);
   },
 
@@ -67,6 +64,7 @@ Page({
     if (state === this.snapshot) return;
     this.snapshot = state;
     this.setData({
+      isAdmin: state.identity?.member?.role === 'admin',
       ready: state.status === 'ready',
       loading: state.status === 'loading' || state.status === 'idle',
       error: state.status === 'error' ? state.error : '',
@@ -89,6 +87,7 @@ Page({
   },
 
   onPurge(event) {
+    if (!this.data.isAdmin) return;
     const target = this.find(event.currentTarget.dataset.id);
     if (!target) return;
     this.setData({
@@ -103,6 +102,7 @@ Page({
   },
 
   onPurgeAll() {
+    if (!this.data.isAdmin) return;
     if (!this.data.list.length) {
       wx.showToast({ title: '回收站是空的', icon: 'none' });
       return;

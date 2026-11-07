@@ -5,6 +5,7 @@ const handlers = {
   'import-commit': require('../../lib/api-v2/import-commit'),
   'import-preview': require('../../lib/api-v2/import-preview'),
   locations: require('../../lib/api-v2/locations'),
+  'mp': require('../../lib/api-v2/mp'),
   members: require('../../lib/api-v2/members'),
   'public-share': require('../../lib/api-v2/public-share'),
   'roadbook-ai': require('../../lib/api-v2/roadbook-ai'),
@@ -14,7 +15,8 @@ const handlers = {
   tags: require('../../lib/api-v2/tags'),
   trips: require('../../lib/api-v2/trips'),
   'travel-guide': require('../../lib/api-v2/travel-guide'),
-  trash: require('../../lib/api-v2/trash')
+  trash: require('../../lib/api-v2/trash'),
+  'wx-session': require('../../lib/api-v2/wx-session')
 };
 
 module.exports = async function handler(req, res) {

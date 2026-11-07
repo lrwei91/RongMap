@@ -1,0 +1,11 @@
+[Unit]
+Description=Private Unix socket for the RongMap MCP adapter
+
+[Socket]
+ListenStream=/run/rongmap-mcp.sock
+SocketGroup=personal-mcp
+SocketMode=0660
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

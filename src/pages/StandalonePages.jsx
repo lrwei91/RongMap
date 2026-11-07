@@ -4,7 +4,7 @@ import { RoadbookContent } from '../components/RoadbookContent';
 import MapCanvas from '../components/MapCanvas';
 import { CATEGORIES } from '../lib/location';
 import { api } from '../data/api';
-import { signInWithUsername, supabase } from '../lib/supabase';
+import { signInWithUsername } from '../lib/session';
 
 export function AuthPage() {
   const [username, setUsername] = useState('');
@@ -15,15 +15,13 @@ export function AuthPage() {
     setStatus('loading');
     try {
       await signInWithUsername(username.trim().toLowerCase());
-      // 服务端已换到会话，但缺少客户端配置时浏览器无法保存它。
-      if (!supabase) { setStatus('unconfigured'); return; }
       window.location.replace('/app/map');
     } catch (error) {
       setStatus('error');
       setMessage(error.message || '该用户名未注册');
     }
   }
-  return <main className="auth-page"><section className="auth-card"><div className="brand-lockup"><span className="brand-dot" />RONGMAP</div><p className="eyebrow">成员登录</p><h1>回到亲友共享地图</h1><p>输入管理员为你注册的用户名即可登录。</p><form onSubmit={submit}><label className="field"><span>用户名</span><input required autoComplete="username" autoCapitalize="none" spellCheck="false" value={username} placeholder="例如：xiaorong" onChange={(e) => { setUsername(e.target.value); setStatus('idle'); setMessage(''); }} /></label><button className="button button--primary" disabled={status === 'loading' || !username.trim()}>{status === 'loading' ? '登录中…' : '登录'}</button></form>{status === 'error' ? <div className="inline-notice inline-notice--error" role="alert"><span>!</span>{message}</div> : null}{status === 'unconfigured' ? <div className="inline-notice inline-notice--warning"><span>!</span>当前环境尚未配置 Supabase 登录。</div> : null}</section></main>;
+  return <main className="auth-page"><section className="auth-card"><div className="brand-lockup"><span className="brand-dot" />RONGMAP</div><p className="eyebrow">成员登录</p><h1>回到亲友共享地图</h1><p>输入管理员为你注册的用户名即可登录。</p><form onSubmit={submit}><label className="field"><span>用户名</span><input required autoComplete="username" autoCapitalize="none" spellCheck="false" value={username} placeholder="例如：xiaorong" onChange={(e) => { setUsername(e.target.value); setStatus('idle'); setMessage(''); }} /></label><button className="button button--primary" disabled={status === 'loading' || !username.trim()}>{status === 'loading' ? '登录中…' : '登录'}</button></form>{status === 'error' ? <div className="inline-notice inline-notice--error" role="alert"><span>!</span>{message}</div> : null}</section></main>;
 }
 
 export function PublicSharePage({ token }) {

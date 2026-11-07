@@ -123,17 +123,10 @@
           </view>
           <text class="subtle small">›</text>
         </view>
-        <view class="row" bindtap="onOpenAbout">
+        <view class="row row--last" bindtap="onOpenAbout">
           <view class="row__main">
             <text class="row__title">关于</text>
             <text class="row__copy">版本与运行环境</text>
-          </view>
-          <text class="subtle small">›</text>
-        </view>
-        <view class="row row--last" bindtap="onLogout">
-          <view class="row__main">
-            <text class="row__title danger-text">退出登录</text>
-            <text class="row__copy">清除本机登录状态</text>
           </view>
           <text class="subtle small">›</text>
         </view>

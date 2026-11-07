@@ -60,10 +60,6 @@ Page({
 
   async onShow() {
     const next = await store.load();
-    if (next.status === 'anonymous') {
-      wx.redirectTo({ url: '/pages/login/login' });
-      return;
-    }
     this.reconcile(next);
   },
 

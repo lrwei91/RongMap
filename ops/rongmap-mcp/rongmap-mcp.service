@@ -1,0 +1,19 @@
+[Unit]
+Description=RongMap storage adapter for the local MCP gateway
+After=postgresql.service
+Requires=rongmap-mcp.socket
+
+[Service]
+User=web-map
+Group=web-map
+Environment=NODE_ENV=production
+Environment=RONGMAP_ROOT=/srv/map/current
+Environment=PGHOST=/var/run/postgresql PGDATABASE=rongmap PGUSER=web-map
+ExecStart=/usr/local/bin/node /opt/rongmap-mcp/bridge.js
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX

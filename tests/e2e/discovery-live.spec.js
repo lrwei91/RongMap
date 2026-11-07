@@ -1,4 +1,4 @@
-// Opt-in: real Gaode data and map rendering, with a test workspace (no Supabase writes).
+// Opt-in: real Gaode data and map rendering, with a test workspace (no production database writes).
 const { test, expect } = require('@playwright/test');
 test.skip(!process.env.RONGMAP_LIVE_DISCOVERY, 'Set RONGMAP_LIVE_DISCOVERY=1 for the live Gaode smoke check');
 

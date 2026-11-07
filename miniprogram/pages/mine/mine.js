@@ -1,6 +1,5 @@
 const api = require('../../utils/api');
 const store = require('../../utils/store');
-const session = require('../../utils/session');
 
 function initial(name) {
   return String(name || '空').slice(0, 1);
@@ -38,10 +37,6 @@ Page({
 
   async onShow() {
     const next = await store.load();
-    if (next.status === 'anonymous') {
-      wx.redirectTo({ url: '/pages/login/login' });
-      return;
-    }
     this.reconcile(next);
   },
 
@@ -248,18 +243,6 @@ Page({
     });
   },
 
-  onLogout() {
-    this.setData({
-      confirmVisible: true,
-      confirmTitle: '退出登录',
-      confirmText: '退出',
-      confirmDanger: true,
-      confirmMessage: '退出后要重新登录才能查看这些地点。',
-      pendingAction: 'logout',
-      pendingId: ''
-    });
-  },
-
   onConfirmCancel() {
     this.setData({ confirmVisible: false, pendingAction: '', pendingId: '' });
   },
@@ -280,10 +263,7 @@ Page({
         await api.deleteTag(identity, id);
         await store.refresh();
         wx.showToast({ title: '标签已删除', icon: 'success' });
-      } else if (action === 'logout') {
-        await session.logout();
-        store.reset();
-        wx.reLaunch({ url: '/pages/login/login' });
+
       }
     } catch (error) {
       wx.showToast({ title: (error && error.message) || '操作失败', icon: 'none' });

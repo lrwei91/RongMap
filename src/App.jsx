@@ -5,7 +5,6 @@ import { EMPTY_FILTERS, LocationDetailDrawer, LocationPanel } from './components
 import { ConfirmDialog, ImportWizard, LocationFormDialog, TripCreateDialog, UndoToast } from './components/Dialogs';
 import { api, loadBootstrap } from './data/api';
 import { downloadLocations, matchesLocation, sortLocations } from './lib/location';
-import { supabase } from './lib/supabase';
 
 const TravelGuidePage = lazy(() => import('./pages/TravelGuide'));
 const Discovery = lazy(() => import('./components/Discovery'));
@@ -97,23 +96,14 @@ export default function App() {
   }, [route.type, load]);
 
   useEffect(() => {
-    if (!supabase || !data.space.id || route.type !== 'app') return undefined;
-    let timer;
-    const channel = supabase.channel(`space:${data.space.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'locations', filter: `space_id=eq.${data.space.id}` }, () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => load(true), 180);
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_logs', filter: `space_id=eq.${data.space.id}` }, () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => load(true), 180);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `space_id=eq.${data.space.id}` }, () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => load(true), 180);
-      })
-      .subscribe();
-    return () => { clearTimeout(timer); supabase.removeChannel(channel); };
+    if (!data.space.id || route.type !== 'app') return undefined;
+    const refresh = () => { if (document.visibilityState === 'visible') load(true); };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [data.space.id, load, route.type]);
 
   const filteredLocations = useMemo(() => sortLocations(data.locations.filter((item) => matchesLocation(item, filters)), filters.sort), [data.locations, filters]);

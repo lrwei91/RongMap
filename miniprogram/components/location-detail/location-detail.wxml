@@ -80,20 +80,6 @@
               <text class="comment__time muted small">{{item.timeText}}</text>
             </view>
             <text wx:if="{{item.content}}" class="comment__content">{{item.content}}</text>
-            <view wx:if="{{item.images.length}}" class="comment__images">
-              <block wx:for="{{item.images}}" wx:key="path" wx:for-item="img" wx:for-index="imgIndex">
-                <image
-                  wx:if="{{img.url}}"
-                  class="comment__image"
-                  src="{{img.url}}"
-                  mode="aspectFill"
-                  data-comment="{{index}}"
-                  data-index="{{imgIndex}}"
-                  catchtap="onPreviewImage"
-                />
-                <view wx:else class="comment__image comment__image--missing">图片不可用</view>
-              </block>
-            </view>
             <view class="comment__actions">
               <text
                 class="comment__like {{item.likedByMe ? 'is-liked' : ''}}"
@@ -112,18 +98,6 @@
 
         <view class="comments__composer">
           <view class="comments__input-wrap">
-            <view wx:if="{{imageDrafts.length}}" class="comments__drafts">
-              <view wx:for="{{imageDrafts}}" wx:key="tempFilePath" class="comments__draft">
-                <image
-                  class="comments__draft-image"
-                  src="{{item.tempFilePath}}"
-                  mode="aspectFill"
-                  data-index="{{index}}"
-                  catchtap="onPreviewDraft"
-                />
-                <view class="comments__draft-remove" data-index="{{index}}" catchtap="onRemoveDraft">✕</view>
-              </view>
-            </view>
             <textarea
               class="comments__input"
               value="{{commentDraft}}"
@@ -137,18 +111,11 @@
           </view>
           <view class="comments__composer-row">
             <view
-              wx:if="{{imageDrafts.length < imageMax}}"
-              class="stamp stamp--paper comments__pick"
-              hover-class="stamp--pressed"
-              hover-stay-time="80"
-              bindtap="onPickImages"
-            >＋ 图片</view>
-            <view
               class="stamp stamp--ink comments__send {{commentSaving ? 'is-busy' : ''}}"
               hover-class="stamp--pressed"
               hover-stay-time="80"
               bindtap="onCommentSubmit"
-            >{{imageUploading ? '上传中' : (commentSaving ? '发布中' : '发布')}}</view>
+            >{{commentSaving ? '发布中' : '发布'}}</view>
           </view>
         </view>
       </view>

@@ -1,7 +1,7 @@
 const api = require('./api');
 const session = require('./session');
 
-// 原 Web 端靠 Supabase Realtime 的 WebSocket 推送做多端同步。
+// 小程序在页面恢复和主动刷新时加载共享空间数据。
 // 小程序没有等价的长连接通道（云服务也不提供 Realtime），改用「页面 onShow + 下拉刷新」
 // 触发全量重取。数据量在千级以内，一次 bootstrap 只有 5 个查询，代价可接受。
 //
@@ -120,19 +120,17 @@ async function load(force) {
   const seq = loadSeq + 1;
   loadSeq = seq;
 
-  let identity = null;
+  let identity;
   try {
-    identity = await session.loadIdentity();
+    identity = await session.ensureIdentity();
+    if (!identity) throw new Error('微信登录失败，请重试');
   } catch (error) {
-    identity = null;
-  }
-  if (seq !== loadSeq) return state;
-
-  if (!identity) {
-    state = Object.assign({}, state, { status: 'anonymous', identity: null, error: '' });
+    if (seq !== loadSeq) return state;
+    state = Object.assign({}, state, { status: 'error', identity: null, error: (error && error.message) || '微信登录失败，请重试' });
     emit();
     return state;
   }
+  if (seq !== loadSeq) return state;
 
   // 非强制加载时先用本地快照点亮界面，随后照常发网络请求换新。
   let fromCache = false;

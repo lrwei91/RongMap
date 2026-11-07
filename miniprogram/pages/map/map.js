@@ -72,8 +72,7 @@ Page({
 
   onLoad(options) {
     this.unsubscribe = store.subscribe(this.reconcile.bind(this));
-    // 分享深链：好友点开地点卡片直达详情。query 会死在「未登录 → 重定向登录 → switchTab 回来」
-    // 这条路上（switchTab 不带参），所以先落一次 storage，由 onShow 在数据就绪后消费。
+    // 分享深链：等共享地点加载完成后打开对应详情。
     const focusId = options && options.focus ? String(options.focus) : '';
     if (focusId) {
       try {
@@ -93,27 +92,21 @@ Page({
   },
 
   async onShow() {
-    // 原 Web 端依赖 Supabase Realtime 推送；小程序没有长连接，
-    // 改由每次进入页面重取一次，保证多成员协作时的数据新鲜度。
     const state = store.getState();
     if (!state.identity && state.status !== 'loading') {
       this.setData({ loading: true });
     }
     const next = await store.load();
-    if (next.status === 'anonymous') {
-      wx.redirectTo({ url: '/pages/login/login' });
-      return;
-    }
     this.reconcile(next);
 
-    // 分享深链优先于「地图聚焦」：直接打开详情弹层（登录往返后也能保住）。
+    // 分享深链优先于「地图聚焦」，加载失败时保留地点 ID 供重试。
     let sharePending = '';
     try {
       sharePending = wx.getStorageSync('rongmap:sharePending') || '';
     } catch (error) {
       sharePending = '';
     }
-    if (sharePending) {
+    if (sharePending && next.status === 'ready') {
       try {
         wx.removeStorageSync('rongmap:sharePending');
       } catch (error) {

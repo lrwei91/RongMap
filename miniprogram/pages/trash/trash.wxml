@@ -4,7 +4,7 @@
       <text class="eyebrow">TRASH</text>
       <text class="h2">回收站</text>
     </view>
-    <view wx:if="{{list.length}}" class="btn btn--danger-quiet page-head__action" hover-class="btn--pressed" hover-stay-time="60" bindtap="onPurgeAll">清空</view>
+    <view wx:if="{{isAdmin && list.length}}" class="btn btn--danger-quiet page-head__action" hover-class="btn--pressed" hover-stay-time="60" bindtap="onPurgeAll">清空</view>
   </view>
 
   <view class="notice">
@@ -46,7 +46,7 @@
       </view>
       <view class="row__actions">
         <view class="btn btn--quiet trash-page__action" hover-class="btn--pressed" hover-stay-time="60" data-id="{{item.id}}" bindtap="onRestore">恢复</view>
-        <view class="btn btn--danger-quiet trash-page__action" hover-class="btn--pressed" hover-stay-time="60" data-id="{{item.id}}" bindtap="onPurge">删除</view>
+        <view wx:if="{{isAdmin}}" class="btn btn--danger-quiet trash-page__action" hover-class="btn--pressed" hover-stay-time="60" data-id="{{item.id}}" bindtap="onPurge">删除</view>
       </view>
     </view>
   </view>

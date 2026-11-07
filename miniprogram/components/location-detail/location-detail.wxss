@@ -170,23 +170,6 @@
 }
 
 /* 点评配图：72px 方图一排，最多 3 张 */
-.comment__images { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.comment__image {
-  box-sizing: border-box;
-  width: 72px;
-  height: 72px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface-subtle);
-}
-.comment__image--missing {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--subtle);
-  font-size: 10px;
-}
-
 .comment__actions {
   display: flex;
   align-items: center;
@@ -244,42 +227,11 @@
 }
 .comments__placeholder { color: var(--subtle); }
 
-/* 待上传缩略图：小方图 + 右上角删除角标 */
-.comments__drafts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.comments__draft { position: relative; width: 64px; height: 64px; }
-.comments__draft-image {
-  box-sizing: border-box;
-  width: 64px;
-  height: 64px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface-subtle);
-}
-.comments__draft-remove {
-  position: absolute;
-  top: -7px;
-  right: -7px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--ink);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-}
-
 .comments__composer-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
-.comments__pick { flex: 0 0 auto; }
 .comments__send { flex: 0 0 auto; }
 .comments__send.is-busy { opacity: .55; }

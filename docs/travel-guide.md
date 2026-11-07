@@ -10,9 +10,9 @@
 
 ## 存储与运行
 
-复用既有的 `trips.roadbook` JSONB，新增 `guide` 子对象；服务端 `normalizeRoadbook` 校验并保留该对象，继续使用 `save_roadbook_trip_plan` 事务 RPC。没有新增表，没有改动认证，也没有增加数据库迁移。旧路书字段和旧分享继续兼容。
+攻略保存在 `trips.roadbook` JSONB 的 `guide` 子对象中。服务端 `normalizeRoadbook` 校验并保留该对象，行程和条目在同一个 PostgreSQL 事务内保存。旧路书字段仍可读取；历史分享链接未迁入新库。
 
-`POST /api/v2/travel-guide` 走现有的 v2 分发器，不增加 Vercel 函数数量。所有动作都先验证登录身份：
+`POST /api/v2/travel-guide` 复用现有的 v2 分发器，不新增服务端入口。所有动作都先验证登录身份：
 
 - `collect`：输入旅行需求、来源链接与摘录。先用高德地理编码确定城市，再查询景点和餐饮候选，返回短期研究凭证、候选和来源状态。
 - `source`：接收研究凭证、固定平台名和 `search`／`detail` 动作，调用可选 MCP，只暴露搜索和读取，不暴露登录、评论、点赞或发布动作。
@@ -35,7 +35,7 @@ CN_SCRAPER_URL=http://127.0.0.1:8001/mcp
 
 小红书调用 `search_feeds` 和 `get_feed_detail`，查询与最多两篇详情依次执行，不并行读取；每次详情都是独立的 API 请求，工具请求上限 220 秒。点评调用 `dianping_search` 和最多两次 `dianping_shop`，不依赖上游已经不可用的评论接口，工具请求上限 100 秒。平台登录态由各 MCP 服务在本机管理，RongMap 不保存平台 Cookie。远程网关需要认证时，可以设置 `XHS_MCP_TOKEN` / `CN_SCRAPER_TOKEN`，只放服务端。
 
-Vercel 上的 localhost 是云端容器，不是用户的 Mac。要在线上启用，需要提供 Vercel 可访问、并受认证保护的 MCP 网关；本文里的本地地址只适合本地运行 API。这部分部署用户尚未授权，也没有完成。
+localhost 只在本地 Node 服务与 MCP 同机时有效。若二者分处不同机器，需要提供 Node 服务可达、且受认证保护的 MCP 网关；本文里的本地地址只适合同机运行的 API。这部分部署用户尚未授权，也没有完成。
 
 不同来源的搜索可能命中不同分店。搜索标题不等于全文，摘录也不等于全部评论。界面展示实际查询到的范围，模型不能把未配置或失败的来源写成已采集，也不能凭同名或单一评分声称三源交叉验证完成。
 

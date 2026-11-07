@@ -1,4 +1,4 @@
-import { getAccessToken } from '../lib/supabase';
+import { getAccessToken } from '../lib/session';
 import { normalizeLocation } from '../lib/location';
 
 async function request(path, options = {}) {

@@ -279,8 +279,7 @@ test('1000 locations filter within the interaction budget', async ({ page }) => 
   large.locations = large.locations.map((item, index) => ({ ...item, name: index % 10 === 0 ? `周末地点 ${index}` : `普通地点 ${index}` }));
   await page.route('**/api/v2/bootstrap', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(large) }));
   await page.goto('/app/locations');
-  const result = await page.evaluate(async () => {
-    const input = document.querySelector('input[aria-label="搜索地点"]');
+  const result = await page.getByRole('searchbox', { name: '搜索地点' }).evaluate(async (input) => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     const started = performance.now();
     setter.call(input, '周末');

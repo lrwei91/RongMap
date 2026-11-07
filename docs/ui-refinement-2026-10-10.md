@@ -1,5 +1,7 @@
 # UI/UX 优化轮与「纯白工具覆盖」采用记录（2026-10-10）
 
+> 历史核验快照：本文关于 Vercel 上线与 Function 检查的记录仅对应当时版本，当前架构已改为自有域名的本地 Node 服务。
+
 核验日期：2026-10-10（Asia/Shanghai）。规范依据是 `project-standards` 当前 `d0313b8` 版本的 `design/visual-style.md`、`design/ui-design.md`、`design/ux-interaction.md`、`design/color-and-theme-modes.md`、`design/responsive-design.md`、`design/accessibility.md`、`design/motion-and-performance.md`，以及配方 `design/themes/white-paper-ink.md`。范围包括桌面和移动端的全部页面、弹层与地图工作台；地图底图和高德内嵌控件除外。
 
 ## 主题配方采用
