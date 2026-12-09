@@ -77,25 +77,54 @@ export function normalizeLocation(raw = {}) {
   };
 }
 
-export function matchesLocation(location, filters) {
+function matchesFields(location, filters) {
   if (filters.category !== 'all' && location.category !== filters.category) return false;
   if (filters.geocoded === 'yes' && !hasCoordinates(location)) return false;
   if (filters.geocoded === 'no' && hasCoordinates(location)) return false;
   if (filters.member !== 'all' && location.createdBy !== filters.member) return false;
   if (filters.source !== 'all' && (location.sourceType || 'manual') !== filters.source) return false;
-  if (filters.tag !== 'all' && !(location.tags || []).some((tag) => (tag.id || tag) === filters.tag)) return false;
-  const keyword = filters.keyword.trim().toLowerCase();
-  if (keyword) {
-    const haystack = [
-      location.name,
-      location.address,
-      location.reason,
-      ...(location.tags || []).map((tag) => tag.name || tag)
-    ].join(' ').toLowerCase();
-
-    if (!haystack.includes(keyword)) return false;
-  }
   return !location.deletedAt;
+}
+
+function searchableText(location) {
+  return [location.name, location.address, location.reason,
+    ...(location.tags || []).map(tag => tag.name || tag)].join(' ').toLowerCase();
+}
+
+export function matchesLocation(location, filters) {
+  if (!matchesFields(location, filters)) return false;
+  if (filters.tag !== 'all' && !(location.tags || []).some(tag => (tag.id || tag) === filters.tag)) return false;
+  const keyword = filters.keyword.trim().toLowerCase();
+  return !keyword || searchableText(location).includes(keyword);
+}
+
+// The caller owns the sorted snapshot. Build the tag index only when a tag is
+// selected, and normalize each candidate at most once across successive keystrokes.
+export function createLocationSearch(locations) {
+  const text = new Map();
+  let byTag;
+  return function search(filters) {
+    let candidates = locations;
+    if (filters.tag !== 'all') {
+      if (!byTag) {
+        byTag = new Map();
+        for (const location of locations) {
+          for (const id of new Set((location.tags || []).map(tag => tag.id || tag))) {
+            if (!byTag.has(id)) byTag.set(id, []);
+            byTag.get(id).push(location);
+          }
+        }
+      }
+      candidates = byTag.get(filters.tag) || [];
+    }
+    const keyword = filters.keyword.trim().toLowerCase();
+    return candidates.filter(location => {
+      if (!matchesFields(location, filters)) return false;
+      if (!keyword) return true;
+      if (!text.has(location)) text.set(location, searchableText(location));
+      return text.get(location).includes(keyword);
+    });
+  };
 }
 
 export function sortLocations(locations, sort) {

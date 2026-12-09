@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeCsv, hasCoordinates, matchesLocation, normalizeLocation, normalizeSearchPoi, sortLocations } from './location';
+import { createLocationSearch, escapeCsv, hasCoordinates, matchesLocation, normalizeLocation, normalizeSearchPoi, sortLocations } from './location';
 
 const base = {
   id: 'one', name: '西湖公园', address: '福州市鼓楼区', category: 'spot', reason: '周末散步',
@@ -20,6 +20,18 @@ describe('location helpers', () => {
   it('searches notes and tags and applies structured filters', () => {
     expect(matchesLocation(base, { keyword: '周末', category: 'spot', geocoded: 'yes', member: 'member-a', source: 'manual', tag: 'tag-weekend' })).toBe(true);
     expect(matchesLocation(base, { keyword: '', category: 'food', geocoded: 'all', member: 'all', source: 'all', tag: 'all' })).toBe(false);
+  });
+
+  it('reuses sorted keyword and tag candidates and discards them with the snapshot', () => {
+    const tagged = { ...base, tags: [...base.tags, ...base.tags] };
+    const other = { ...base, id: 'two', reason: '日落', tags: ['legacy'] };
+    const snapshot = [other, tagged, { ...tagged, deletedAt: 'today' }];
+    const search = createLocationSearch(snapshot);
+    for (const [tag, keyword] of [['all', ''], ['tag-weekend', '散步 周末'], ['legacy', '日落'], ['missing', ''], ['all', '鼓楼']]) {
+      const filters = { tag, keyword, category: 'all', geocoded: 'all', member: 'all', source: 'all' };
+      expect(search(filters)).toEqual(snapshot.filter(place => matchesLocation(place, filters)));
+      expect(createLocationSearch([])(filters)).toEqual([]);
+    }
   });
 
   it('sorts by name, created time, or updated time', () => {

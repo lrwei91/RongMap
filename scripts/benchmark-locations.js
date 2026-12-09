@@ -57,7 +57,28 @@ async function main() {
           ? { index, status: 'duplicate', existingId: String(index + 1) }
           : { index, status: 'new' }));
       });
-      console.log(JSON.stringify({ pageMedianMs: listMs, importPreviewMedianMs: previewMs }));
+      await pg.exec(`
+        INSERT INTO tags (id,space_id,name) VALUES ('weekend','bench','周末'), ('coffee','bench','咖啡');
+        INSERT INTO location_tags SELECT 'bench',id,'weekend' FROM locations WHERE id::int % 2 = 0;
+        INSERT INTO location_tags SELECT 'bench',id,'coffee' FROM locations WHERE id::int % 10 = 0;
+        UPDATE locations SET reason='沿江 SUNSET' WHERE id::int % 5 = 0;
+        ANALYZE location_tags; ANALYZE locations;`);
+      const timings = { pageMedianMs: listMs, importPreviewMedianMs: previewMs };
+      const searches = [
+        ['keywordMs', { q: '咖啡' }, 10],
+        ['tagMs', { tag: 'weekend' }, 2],
+        ['combinedMs', { q: 'sunset', tag: 'weekend', category: 'food', geocoded: 'yes' }, 10],
+        ['phraseMs', { q: '江 sunSET', tag: 'coffee' }, 10]
+      ];
+      for (const [label, filters, stride] of searches) {
+        timings[label] = await measure(load('./lib/api-v2/locations'), {
+          method: 'GET', query: { ...filters, page: 2, pageSize: 20 }
+        }, result => {
+          assert.equal(result.total, 5000 / stride);
+          assert.deepEqual(result.items.map(row => row.id), Array.from({ length: 20 }, (_, i) => String(5000 - (20 + i) * stride)));
+        });
+      }
+      console.log(JSON.stringify(timings));
     });
   } finally {
     await pg.close();

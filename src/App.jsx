@@ -4,7 +4,7 @@ import MapCanvas from './components/MapCanvas';
 import { EMPTY_FILTERS, LocationDetailDrawer, LocationPanel } from './components/Locations';
 import { ConfirmDialog, ImportWizard, LocationFormDialog, TripCreateDialog, UndoToast } from './components/Dialogs';
 import { api, loadBootstrap } from './data/api';
-import { downloadLocations, matchesLocation, sortLocations } from './lib/location';
+import { downloadLocations, createLocationSearch, sortLocations } from './lib/location';
 
 const TravelGuidePage = lazy(() => import('./pages/TravelGuide'));
 const Discovery = lazy(() => import('./components/Discovery'));
@@ -106,7 +106,8 @@ export default function App() {
     };
   }, [data.space.id, load, route.type]);
 
-  const filteredLocations = useMemo(() => sortLocations(data.locations.filter((item) => matchesLocation(item, filters)), filters.sort), [data.locations, filters]);
+  const searchLocations = useMemo(() => createLocationSearch(sortLocations(data.locations, filters.sort)), [data.locations, filters.sort]);
+  const filteredLocations = useMemo(() => searchLocations(filters), [searchLocations, filters]);
 
   function navigate(page) {
     if (tripDirty && !window.confirm('当前行程还有未保存修改，确认离开吗？')) return;
