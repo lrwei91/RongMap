@@ -43,15 +43,6 @@ function normalizeLocation(raw) {
 }
 
 function matchesLocation(location, filters) {
-  const keyword = String((filters && filters.keyword) || '').trim().toLowerCase();
-  const haystack = [
-    location.name,
-    location.address,
-    location.reason,
-    (location.tags || []).map(function (tag) { return tag.name || tag; }).join(' ')
-  ].join(' ').toLowerCase();
-
-  if (keyword && haystack.indexOf(keyword) === -1) return false;
   if (filters.category !== 'all' && location.category !== filters.category) return false;
   if (filters.geocoded === 'yes' && !hasCoordinates(location)) return false;
   if (filters.geocoded === 'no' && hasCoordinates(location)) return false;
@@ -60,6 +51,17 @@ function matchesLocation(location, filters) {
   if (filters.tag !== 'all' && !(location.tags || []).some(function (tag) {
     return String(tag.id || tag) === String(filters.tag);
   })) return false;
+  const keyword = String((filters && filters.keyword) || '').trim().toLowerCase();
+  if (keyword) {
+    const haystack = [
+      location.name,
+      location.address,
+      location.reason,
+      (location.tags || []).map(function (tag) { return tag.name || tag; }).join(' ')
+    ].join(' ').toLowerCase();
+
+    if (haystack.indexOf(keyword) === -1) return false;
+  }
   return !location.deletedAt;
 }
 

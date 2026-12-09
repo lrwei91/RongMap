@@ -3,7 +3,7 @@ const session = require('./session');
 
 // 小程序在页面恢复和主动刷新时加载共享空间数据。
 // 小程序没有等价的长连接通道（云服务也不提供 Realtime），改用「页面 onShow + 下拉刷新」
-// 触发全量重取。数据量在千级以内，一次 bootstrap 只有 5 个查询，代价可接受。
+// 触发全量重取。
 //
 // store 是模块级单例：tabBar 三个页面共享同一份数据，避免切 tab 重复请求。
 //
@@ -32,6 +32,8 @@ let state = {
 // 请求序号：reset 或重入时自增，作废 in-flight 的 load，
 // 防止登出后迟到的响应把上一账号的数据写回。
 let loadSeq = 0;
+let pending = null;
+let queuedRefresh = null;
 
 function getState() {
   return state;
@@ -113,13 +115,29 @@ function snapshotState(stored, identity) {
  * 拉取（或复用）全量数据。
  * @param {boolean} force 强制重取，用于下拉刷新与写操作后的回填。
  */
-async function load(force) {
-  if (state.status === 'loading') return state;
-  if (state.status === 'ready' && !force) return state;
+function load(force) {
+  if (pending) {
+    if (!force) return queuedRefresh || pending;
+    // A write may have finished after this read began. Share one follow-up read.
+    if (!queuedRefresh) {
+      const seq = loadSeq;
+      queuedRefresh = pending.then(() => {
+        if (seq !== loadSeq) return state;
+        queuedRefresh = null;
+        return load(true);
+      });
+    }
+    return queuedRefresh;
+  }
+  if (state.status === 'ready' && !force) return Promise.resolve(state);
+  const seq = ++loadSeq;
+  pending = loadSnapshot(force, seq).finally(() => {
+    if (seq === loadSeq) pending = null;
+  });
+  return pending;
+}
 
-  const seq = loadSeq + 1;
-  loadSeq = seq;
-
+async function loadSnapshot(force, seq) {
   let identity;
   try {
     identity = await session.ensureIdentity();
@@ -189,6 +207,8 @@ function refresh() {
 /** 登出或换账号时清空，避免把上一个账号的数据渲染出来。 */
 function reset() {
   loadSeq += 1;
+  pending = null;
+  queuedRefresh = null;
   try {
     wx.removeStorageSync(SNAPSHOT_KEY);
   } catch (error) {

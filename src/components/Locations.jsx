@@ -18,7 +18,12 @@ export function LocationSearch({ value, onChange, locations, onSelect }) {
   const suggestions = useMemo(() => {
     const keyword = value.trim().toLowerCase();
     if (!keyword) return [];
-    return locations.filter((item) => `${item.name} ${item.address}`.toLowerCase().includes(keyword)).slice(0, 6);
+    const matches = [];
+    for (const item of locations) {
+      if (`${item.name} ${item.address}`.toLowerCase().includes(keyword)) matches.push(item);
+      if (matches.length === 6) break;
+    }
+    return matches;
   }, [locations, value]);
 
   function onKeyDown(event) {

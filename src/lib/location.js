@@ -78,21 +78,23 @@ export function normalizeLocation(raw = {}) {
 }
 
 export function matchesLocation(location, filters) {
-  const keyword = filters.keyword.trim().toLowerCase();
-  const haystack = [
-    location.name,
-    location.address,
-    location.reason,
-    ...(location.tags || []).map((tag) => tag.name || tag)
-  ].join(' ').toLowerCase();
-
-  if (keyword && !haystack.includes(keyword)) return false;
   if (filters.category !== 'all' && location.category !== filters.category) return false;
   if (filters.geocoded === 'yes' && !hasCoordinates(location)) return false;
   if (filters.geocoded === 'no' && hasCoordinates(location)) return false;
   if (filters.member !== 'all' && location.createdBy !== filters.member) return false;
   if (filters.source !== 'all' && (location.sourceType || 'manual') !== filters.source) return false;
   if (filters.tag !== 'all' && !(location.tags || []).some((tag) => (tag.id || tag) === filters.tag)) return false;
+  const keyword = filters.keyword.trim().toLowerCase();
+  if (keyword) {
+    const haystack = [
+      location.name,
+      location.address,
+      location.reason,
+      ...(location.tags || []).map((tag) => tag.name || tag)
+    ].join(' ').toLowerCase();
+
+    if (!haystack.includes(keyword)) return false;
+  }
   return !location.deletedAt;
 }
 

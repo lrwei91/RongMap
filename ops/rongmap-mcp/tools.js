@@ -71,13 +71,16 @@ function createMapTools(dbModule, store) {
       case 'list_spaces':
         return { spaces: await rows(db, 'SELECT id,name,created_at FROM spaces ORDER BY created_at,id') };
       case 'stats': {
-        const [counts, categories] = await Promise.all([
-          one(db, `SELECT (SELECT count(*)::int FROM locations) AS locations_total,
-            (SELECT count(*)::int FROM locations WHERE deleted_at IS NULL) AS locations_active,
-            (SELECT count(*)::int FROM trips) AS trips_total,(SELECT count(*)::int FROM tags) AS tags_total`),
-          rows(db, "SELECT coalesce(nullif(category,''),'unknown') AS category,count(*)::int AS total FROM locations GROUP BY 1")
-        ]);
-        return { ...counts, locations_by_category: Object.fromEntries(categories.map(({ category, total }) => [category, total])),
+        const counts = await one(db, `SELECT
+          coalesce(sum(total),0)::int AS locations_total,
+          coalesce(sum(active),0)::int AS locations_active,
+          coalesce(jsonb_object_agg(category,total),'{}'::jsonb) AS locations_by_category,
+          (SELECT count(*)::int FROM trips) AS trips_total,
+          (SELECT count(*)::int FROM tags) AS tags_total
+          FROM (SELECT coalesce(nullif(category,''),'unknown') AS category,
+            count(*)::int AS total, count(*) FILTER (WHERE deleted_at IS NULL)::int AS active
+            FROM locations GROUP BY 1) grouped`);
+        return { ...counts,
           note: '数据取自 RongMap 火山云 PostgreSQL；地点总数包含回收站' };
       }
       case 'search_locations': {
