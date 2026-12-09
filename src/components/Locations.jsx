@@ -1,5 +1,5 @@
 import { useModalSurface } from '../lib/useModalSurface';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORIES, SOURCE_LABELS, hasCoordinates, relativeTime } from '../lib/location';
 
 export const EMPTY_FILTERS = {
@@ -119,7 +119,7 @@ export function FilterBar({ filters, onChange, members, tags }) {
   );
 }
 
-export function CompactLocationCard({ location, active, selected, member, onToggle, onOpen, onFocus, onEdit, onDelete }) {
+export const CompactLocationCard = memo(function CompactLocationCard({ location, active, selected, member, onToggle, onOpen, onFocus, onEdit, onDelete }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   useEffect(() => {
@@ -161,7 +161,7 @@ export function CompactLocationCard({ location, active, selected, member, onTogg
       </div>
     </article>
   );
-}
+});
 
 export function BulkActionBar({ count, tags, onApply, onCreateTrip, onClear }) {
   const [tagId, setTagId] = useState('');

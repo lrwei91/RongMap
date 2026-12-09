@@ -66,3 +66,51 @@ test('public trip selection reuses routes and changes the highlighted day', asyn
   await expect.poll(() => page.evaluate(() => window.routePerformance.lines.length)).toBe(4);
   expect(await page.evaluate(() => window.routePerformance.lines.slice(-2).map((line) => line.options.strokeWeight))).toEqual([3, 6]);
 });
+
+test('appending a page and selecting a place only redraw affected cards', async ({ page }) => {
+  // Give each card a distinct old timestamp. Count which card labels React
+  // computes, independently of timings and StrictMode's development double render.
+  const epoch = Date.UTC(2020, 0, 1);
+  const count = 245;
+  await page.addInitScript(({ epoch, count }) => {
+    const format = Date.prototype.toLocaleDateString;
+    window.formattedCards = new Set();
+    Date.prototype.toLocaleDateString = function (...args) {
+      const id = this.getTime() - epoch;
+      if (id >= 0 && id < count) window.formattedCards.add(id);
+      return format.apply(this, args);
+    };
+  }, { epoch, count });
+  const locations = Array.from({ length: count }, (_, i) => ({
+    id: String(i), name: '地点 ' + i, category: 'food', address: '福州市',
+    createdAt: new Date(epoch + i).toISOString()
+  }));
+  await page.route('**/api/v2/bootstrap', route => route.fulfill({ json: {
+    currentUser: { id: 'test', name: '测试成员', role: 'member' }, space: { id: 'test', name: '分页测试' },
+    members: [], tags: [], trash: [], trips: [], activity: [], shareLinks: [], locations
+  } }));
+  await page.goto('/app/locations');
+  const cards = page.locator('.location-card');
+  const more = page.getByRole('button', { name: /继续加载/ });
+  await expect(cards).toHaveCount(80);
+  await more.click();
+  await expect(cards).toHaveCount(160);
+  await page.evaluate(() => window.formattedCards.clear());
+  await more.click();
+  await expect(cards).toHaveCount(240);
+  const appended = await page.evaluate(() => window.formattedCards.size);
+  await page.evaluate(() => window.formattedCards.clear());
+  const checkbox = page.getByRole('checkbox', { name: '选择 地点 5', exact: true });
+  await checkbox.check();
+  await expect(checkbox).toBeChecked();
+  const selected = await page.evaluate(() => window.formattedCards.size);
+  expect(appended).toBe(80);
+  expect(selected).toBe(1);
+  await more.click();
+  await expect(cards).toHaveCount(count);
+  await expect(more).toHaveCount(0);
+  await expect(checkbox).toBeChecked();
+  await page.getByRole('searchbox').fill('地点');
+  await expect(cards).toHaveCount(80);
+  await expect(page.getByRole('region', { name: '批量操作' })).toContainText('已选 1 项');
+});

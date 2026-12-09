@@ -64,6 +64,22 @@ async function main() {
         UPDATE locations SET reason='沿江 SUNSET' WHERE id::int % 5 = 0;
         ANALYZE location_tags; ANALYZE locations;`);
       const timings = { pageMedianMs: listMs, importPreviewMedianMs: previewMs };
+      for (const pageNumber of [1, 100, 101]) {
+        timings['recentPage' + pageNumber + 'Ms'] = await measure(load('./lib/api-v2/locations'), {
+          method: 'GET', query: { page: pageNumber, pageSize: 50 }
+        }, page => {
+          assert.equal(page.total, 5000);
+          const first = 5000 - (pageNumber - 1) * 50;
+          const ids = Array.from({ length: Math.max(0, Math.min(50, first)) }, (_, i) => String(first - i));
+          assert.deepEqual(page.items.map(item => item.id), ids);
+          for (const item of page.items) {
+            assert.deepEqual(item.tags.map(tag => tag.id).sort(), [
+              ...(Number(item.id) % 10 === 0 ? ['coffee'] : []),
+              ...(Number(item.id) % 2 === 0 ? ['weekend'] : [])
+            ]);
+          }
+        });
+      }
       const searches = [
         ['keywordMs', { q: '咖啡' }, 10],
         ['tagMs', { tag: 'weekend' }, 2],

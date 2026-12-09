@@ -109,13 +109,13 @@ export default function App() {
   const searchLocations = useMemo(() => createLocationSearch(sortLocations(data.locations, filters.sort)), [data.locations, filters.sort]);
   const filteredLocations = useMemo(() => searchLocations(filters), [searchLocations, filters]);
 
-  function navigate(page) {
+  const navigate = useCallback((page) => {
     if (tripDirty && !window.confirm('当前行程还有未保存修改，确认离开吗？')) return;
     setTripDirty(false);
     window.history.pushState({}, '', `/app/${page}`);
     setRoute({ type: 'app', page });
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }
+  }, [tripDirty]);
   function openGuide(id, { saved = false } = {}) {
     if (!saved && tripDirty && !window.confirm('攻略还有未保存修改，确认离开吗？')) return;
     setTripDirty(false);
@@ -133,9 +133,18 @@ export default function App() {
   function openTripCreate(locations = []) { setTripCreateLocations(locations); }
 
   function openAdd() { setFormLocation(undefined); setFormOpen(true); }
-  function openEdit(location) { setActiveLocation(null); setFormLocation(location); setFormOpen(true); }
-  function openDetail(location) { setActiveLocation(location); }
-  function focusLocation(location) { setMapMode('saved'); setActiveLocation(null); setFocusRequest({ ...location, focusToken: Date.now() }); if (route.page !== 'map') navigate('map'); }
+  const openEdit = useCallback((location) => {
+    setActiveLocation(null);
+    setFormLocation(location);
+    setFormOpen(true);
+  }, []);
+  const openDetail = setActiveLocation;
+  const focusLocation = useCallback((location) => {
+    setMapMode('saved');
+    setActiveLocation(null);
+    setFocusRequest({ ...location, focusToken: Date.now() });
+    if (route.page !== 'map') navigate('map');
+  }, [route.page, navigate]);
   async function collectRestaurant(location) {
     try {
       await api.createLocation(location);
@@ -186,10 +195,10 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
-  function askDelete(location) {
+  const askDelete = useCallback((location) => {
     setActiveLocation(null);
     setConfirm({ type: 'delete', location, title: '移入回收站', message: `「${location.name}」会保留 30 天，期间可随时恢复。` });
-  }
+  }, []);
 
   async function deleteLocation(location) {
     setBusy(true);
@@ -219,9 +228,9 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  function toggleSelection(id) {
+  const toggleSelection = useCallback((id) => {
     setSelectedIds((current) => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; });
-  }
+  }, []);
 
   function selectAll(locations) {
     setSelectedIds((current) => {
