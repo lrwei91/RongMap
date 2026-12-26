@@ -5,6 +5,7 @@ const handlers = {
   'import-commit': require('../../lib/api-v2/import-commit'),
   'import-preview': require('../../lib/api-v2/import-preview'),
   locations: require('../../lib/api-v2/locations'),
+  recommendations: require('../../lib/api-v2/recommendations'),
   'mp': require('../../lib/api-v2/mp'),
   members: require('../../lib/api-v2/members'),
   'public-share': require('../../lib/api-v2/public-share'),
